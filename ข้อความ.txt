@@ -1,0 +1,179 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>🌌 Star Game</title>
+
+<style>
+body{
+  background:radial-gradient(circle,#000,#001);
+  color:white;text-align:center;
+}
+button{padding:10px;margin:5px;background:gold;}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);}
+.cell{height:60px;background:orange;}
+</style>
+</head>
+
+<body>
+
+<h1>🌟 Star Gold</h1>
+<p>💰 เล่นฟรี (จำลอง)</p>
+
+<audio autoplay loop>
+<source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3">
+</audio>
+
+<div id="login">
+<input id="u" placeholder="user">
+<input id="p" placeholder="pass">
+<button onclick="login()">เข้า</button>
+<button onclick="register()">สมัคร</button>
+</div>
+
+<div id="menu" style="display:none;">
+<h3>💰 <span id="money"></span> | % <span id="percent"></span></h3>
+
+<button onclick="startGame()">🎲 เกมสุ่ม</button>
+<button onclick="shoot()">🔫 ยิง</button>
+<button onclick="showTopup()">💳 เติมเงิน</button>
+<button onclick="logout()">ออก</button>
+
+<div id="admin" style="display:none;">
+<h3>👑 ADMIN</h3>
+<button onclick="loadUsers()">ผู้เล่น</button>
+<button onclick="loadTopup()">สลิป</button>
+<div id="users"></div>
+<div id="topups"></div>
+</div>
+
+<div id="game" class="grid"></div>
+</div>
+
+<script>
+let user="",money=0,percent=0,isAdmin=false;
+let moneyEl=document.getElementById("money");
+let percentEl=document.getElementById("percent");
+
+/* สมัคร */
+async function register(){
+await fetch("/register",{method:"POST",
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({user:u.value,pass:p.value})});
+alert("สมัครแล้ว");
+}
+
+/* ล็อกอิน */
+async function login(){
+let res=await fetch("/login",{method:"POST",
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({user:u.value,pass:p.value})});
+let d=await res.json();
+
+if(d.admin){
+isAdmin=true;
+user=u.value;
+menu.style.display="block";
+admin.style.display="block";
+return;
+}
+
+if(d.ok){
+user=u.value;
+money=d.data.money;
+percent=d.data.percent;
+menu.style.display="block";
+update();
+}else alert("ผิด");
+}
+
+/* อัปเดต */
+async function update(){
+moneyEl.innerText=money;
+percentEl.innerText=percent;
+
+await fetch("/update",{method:"POST",
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({user,money,percent})});
+}
+
+/* เกมสุ่ม */
+function startGame(){
+if(money<5)return alert("เงินไม่พอ");
+money-=5;
+
+game.innerHTML="";
+let bombs=[...Array(20)].map((_,i)=>i).sort(()=>.5-Math.random()).slice(0,5);
+
+for(let i=0;i<20;i++){
+let c=document.createElement("div");
+c.className="cell";
+c.innerText="🪙";
+
+c.onclick=()=>{
+if(bombs.includes(i)){
+alert("💣 แพ้");
+location.reload();
+}else{
+let val=Math.random()<0.999?[0.1,0.5,2][Math.floor(Math.random()*3)]:200;
+money+=val;
+c.innerText=val;
+update();
+}
+}
+game.appendChild(c);
+}
+}
+
+/* ยิง */
+function shoot(){
+let val=Math.random()<0.999?(Math.random()*5):200;
+money+=val;
+update();
+alert("ได้ "+val);
+}
+
+/* เติมเงิน */
+function showTopup(){
+let amt=prompt("50-10000");
+let bank="ttb 3562617112";
+fetch("/topup",{method:"POST",
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({user,amount:amt,bank})});
+alert("รอระบบทำรายการ");
+}
+
+/* ADMIN */
+async function loadUsers(){
+let res=await fetch("/users");
+let data=await res.json();
+
+let html="";
+for(let u in data){
+html+=`${u} 💰${data[u].money}
+<button onclick="addMoney('${u}')">+เงิน</button><br>`;
+}
+users.innerHTML=html;
+}
+
+async function addMoney(u){
+let amt=prompt("เพิ่มเงิน");
+await fetch("/addmoney",{method:"POST",
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({user:u,amount:parseFloat(amt)})});
+loadUsers();
+}
+
+async function loadTopup(){
+let res=await fetch("/topups");
+let data=await res.json();
+topups.innerHTML=JSON.stringify(data);
+}
+
+function logout(){location.reload();}
+</script>
+
+</body>
+</html>
+```
